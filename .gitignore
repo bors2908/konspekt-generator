@@ -1,5 +1,6 @@
 node_modules
 dist
+dist-node
 out
 public/fonts/*.ttf
 public/fonts/*.otf
@@ -7,3 +8,4 @@ public/fonts/*.otf
 tsconfig.tsbuildinfo
 release
 public/themes
+/.idea/
