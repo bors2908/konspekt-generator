@@ -10,11 +10,7 @@
 import { readdir, readFile, mkdir, writeFile } from 'node:fs/promises';
 import { join, basename, extname } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
-import { layoutText } from '../src/core/layout.ts';
-import { makeStrokes } from '../src/core/handwriting.ts';
-import { renderPdf, renderBookletPdf } from '../src/core/pdf.ts';
-import { loadMetrics } from '../src/core/measure.ts';
-import { defaultHand, defaultNotebook } from '../src/core/presets.ts';
+import { createPdfRenderer } from '../src/core/index.ts';
 
 const root = join(import.meta.dirname, '..');
 const args = process.argv.slice(2);
@@ -31,10 +27,7 @@ const sheetsPerSignature = Number(flag('signature', '4'));
 const flipBacks = args.includes('--flip-backs');
 
 const fontBytes = new Uint8Array(await readFile(join(root, 'public', 'fonts', fontFile)));
-const metrics = loadMetrics(fontBytes);
-
-const notebook = defaultNotebook('a5');
-const hand = defaultHand();
+const render = createPdfRenderer(fontBytes);
 
 const themesDir = join(root, 'themes');
 const outDir = join(root, 'out');
@@ -51,22 +44,15 @@ const built: { name: string; bytes: Uint8Array }[] = [];
 for (const [index, file] of files.entries()) {
   const text = await readFile(join(themesDir, file), 'utf8');
   const seed = baseSeed + index * 7919; // у каждой темы свой почерк дня
-  const pages = makeStrokes(
-    layoutText({
-      text, notebook, seed, fixes: hand.fixes,
-      measure: metrics.measurerFor(hand.size),
-      spaceWidth: metrics.spaceWidth(hand.size) * 1.45,
-    }),
-    notebook, hand, seed,
-  );
   const title = basename(file, extname(file));
-  const bytes = booklet
-    ? await renderBookletPdf({ pages, notebook, hand, fontBytes, title, sheetsPerSignature, flipBacks })
-    : await renderPdf({ pages, notebook, hand, fontBytes, title });
+  const { bytes, pageCount } = await render({
+    text, title, seed,
+    booklet: booklet ? { sheetsPerSignature, flipBacks } : undefined,
+  });
   const name = `${String(index + 1).padStart(2, '0')}-${title}${booklet ? '-tetrad' : ''}.pdf`;
   await writeFile(join(outDir, name), bytes);
   built.push({ name, bytes });
-  console.log(`${name} — ${pages.length} стр.${booklet ? `, ${Math.ceil(pages.length / 4)} листов A4` : ''}`);
+  console.log(`${name} — ${pageCount} стр.${booklet ? `, ${Math.ceil(pageCount / 4)} листов A4` : ''}`);
 }
 
 if (merge) {
