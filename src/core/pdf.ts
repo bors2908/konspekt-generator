@@ -1,6 +1,7 @@
 import { PDFDocument, degrees, rgb, type PDFFont, type PDFPage, type Color } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { PT_PER_MM } from './measure.ts';
+import { preparePdfGraphics } from './pdf-graphics.ts';
 import { imposeBooklet, type BookletOptions, type Half } from './booklet.ts';
 import type { Hand, Notebook, PageDraw } from './types.ts';
 
@@ -31,6 +32,7 @@ interface Ctx {
   hand: Hand;
   font: PDFFont;
   ink: Color;
+  drawGraphics: Awaited<ReturnType<typeof preparePdfGraphics>>;
   /** Сдвиг конспектного листа по горизонтали внутри печатного, мм. */
   dx: number;
   /** Высота печатного листа, мм: PDF считает от низа. */
@@ -43,14 +45,14 @@ interface Ctx {
  */
 export async function renderPdf(input: PdfInput): Promise<Uint8Array> {
   const { pages, notebook: nb, hand } = input;
-  const { doc, font, ink } = await setup(input);
+  const { doc, ...drawing } = await setup(input);
 
   const w = nb.pageW * PT_PER_MM;
   const h = nb.pageH * PT_PER_MM;
 
   for (const page of pages) {
     const p = doc.addPage([w, h]);
-    drawPage(page, { p, nb, hand, font, ink, dx: 0, sheetH: nb.pageH });
+    drawPage(page, { p, nb, hand, ...drawing, dx: 0, sheetH: nb.pageH });
   }
   return doc.save();
 }
@@ -68,7 +70,7 @@ export function sheetSize(nb: Notebook): { w: number; h: number } {
  */
 export async function renderBookletPdf(input: BookletPdfInput): Promise<Uint8Array> {
   const { pages, notebook: nb, hand, flipBacks } = input;
-  const { doc, font, ink } = await setup(input);
+  const { doc, ...drawing } = await setup(input);
 
   const sheet = sheetSize(nb);
   const w = sheet.w * PT_PER_MM;
@@ -88,7 +90,7 @@ export async function renderBookletPdf(input: BookletPdfInput): Promise<Uint8Arr
     halves.forEach((half, side) => {
       const page = half === null ? null : pages[half] ?? null;
       drawPage(page, {
-        p, nb, hand, font, ink,
+        p, nb, hand, ...drawing,
         dx: dxOf(side as 0 | 1),
         sheetH: sheet.h,
       }, half === null ? { ruleRight: side === 0 } : undefined);
@@ -111,7 +113,8 @@ async function setup(input: PdfInput) {
   // Целый файл стоит 0,1–0,9 МБ один раз на документ и рисуется везде.
   const font = await doc.embedFont(input.fontBytes, { subset: false });
   if (input.title) doc.setTitle(input.title);
-  return { doc, font, ink: hexToRgb(input.hand.ink) };
+  const drawGraphics = await preparePdfGraphics(doc, input.pages);
+  return { doc, font, ink: hexToRgb(input.hand.ink), drawGraphics };
 }
 
 /** Рисует один конспектный лист. page === null — пустая страница: только линовка. */
@@ -152,6 +155,8 @@ function drawPage(page: PageDraw | null, ctx: Ctx, blank?: { ruleRight: boolean 
   }
 
   if (!page) return;
+
+  ctx.drawGraphics(p, page, dx, sheetH);
 
   for (const word of page.words) {
     const sizePt = hand.size * PT_PER_MM * word.scale;

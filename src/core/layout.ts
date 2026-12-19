@@ -1,5 +1,5 @@
-import { noise } from './rng.ts';
-import type { FalseStart, Line, Measure, Notebook, Page, PlacedWord } from './types.ts';
+import type { Line, Measure, Notebook, Page } from './types.ts';
+import { createWordPlacer, offsetWord } from './word-placement.ts';
 
 export interface LayoutInput {
   text: string;
@@ -19,15 +19,12 @@ export interface LayoutInput {
  * и порядкового номера слова, поэтому PDF и превью переносят одинаково.
  */
 export function layoutText(input: LayoutInput): Page[] {
-  const { text, notebook: nb, measure, spaceWidth, seed } = input;
-  const fixes = input.fixes ?? 0;
+  const { text, notebook: nb, spaceWidth } = input;
+  const placeWord = createWordPlacer(input);
   const usable = nb.pageW - nb.field - nb.edge;
   const lines: Line[] = [];
 
   const paragraphs = text.replace(/\r/g, '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
-
-  // Сквозной номер слова: правка хвоста не сдвигает описки в начале.
-  let seq = 0;
 
   for (const para of paragraphs) {
     const words = para.split(/\s+/).filter(Boolean);
@@ -35,21 +32,17 @@ export function layoutText(input: LayoutInput): Page[] {
     let x = nb.indent ? nb.indentWidth : 0;
 
     for (const word of words) {
-      const width = measure(word);
+      const placed = placeWord(word);
       const gap = cur.length ? spaceWidth : 0;
-      const stub = falseStartOf(word, seed, seq++, fixes);
-      // Обрывок пишется перед словом и занимает свою ширину плюс узкий зазор.
-      const stubGap = stub ? spaceWidth * 0.4 : 0;
-      const stubWidth = stub ? measure(stub) : 0;
-      const total = stubWidth + stubGap + width;
+      const total = placed.x + placed.width;
 
       if (cur.length && x + gap + total > usable) {
         lines.push(cur);
-        cur = [place(word, stub, 0, stubWidth, stubGap, width)];
+        cur = [placed];
         x = total;
       } else {
         x += gap;
-        cur.push(place(word, stub, x, stubWidth, stubGap, width));
+        cur.push(offsetWord(placed, x));
         x += total;
       }
     }
@@ -72,27 +65,6 @@ export function layoutText(input: LayoutInput): Page[] {
     });
   }
   return pages;
-}
-
-function place(
-  text: string, stub: string | null,
-  x: number, stubWidth: number, stubGap: number, width: number,
-): PlacedWord {
-  const falseStart: FalseStart | null = stub ? { text: stub, x, width: stubWidth } : null;
-  return { text, x: x + stubWidth + stubGap, width, falseStart };
-}
-
-/**
- * Описка: писавший начал слово, бросил на второй-четвёртой букве и зачеркнул.
- * Берём начало самого слова — так ошибка выглядит правдоподобно.
- */
-function falseStartOf(word: string, seed: number, seq: number, fixes: number): string | null {
-  if (fixes <= 0) return null;
-  const letters = [...word];
-  if (letters.length < 4) return null;
-  if (noise(seed, seq, 31) > fixes * 0.07) return null;
-  const len = 2 + Math.floor(noise(seed, seq, 32) * 3);
-  return letters.slice(0, Math.min(len, letters.length - 1)).join('');
 }
 
 export function ruleOnRight(side: Notebook['marginSide'], pageIndex: number): boolean {

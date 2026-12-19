@@ -27,14 +27,25 @@
     "themes": "node scripts/themes.ts"
   },
   "dependencies": {
+    "@mathjax/mathjax-newcm-font": "^4.1.3",
+    "@mathjax/src": "^4.1.3",
     "@pdf-lib/fontkit": "^1.1.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "@xmldom/xmldom": "^0.9.12",
     "pdf-lib": "^1.17.1",
+    "pngjs": "^7.0.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "remark-math": "^6.0.0",
+    "remark-parse": "^11.0.0",
+    "svg-pathdata": "^7.2.0",
+    "unified": "^11.0.5"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.11",
+    "@types/mdast": "^4.0.4",
     "@types/node": "^26.4.0",
+    "@types/pngjs": "^6.0.5",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^5.0.0",

@@ -14,10 +14,10 @@ const manifest = {
   exports: { '.': { types: './core/index.d.ts', import: './core/index.js' } },
   bin: { konspekt: './cli/index.js' },
   files: ['core', 'cli'],
-  dependencies: {
-    '@pdf-lib/fontkit': dependencies['@pdf-lib/fontkit'],
-    'pdf-lib': dependencies['pdf-lib'],
-  },
+  dependencies: Object.fromEntries([
+    '@mathjax/mathjax-newcm-font', '@mathjax/src', '@pdf-lib/fontkit', '@resvg/resvg-js',
+    '@xmldom/xmldom', 'pdf-lib', 'pngjs', 'remark-math', 'remark-parse', 'svg-pathdata', 'unified',
+  ].map(name => [name, dependencies[name]])),
 };
 
 await Promise.all([

@@ -2,6 +2,8 @@ import { basename, extname } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { GeneratePdfInput } from '../core/generate.ts';
 import { SHEETS, type SheetKey } from '../core/presets.ts';
+import { markdownFlags, markdownHelp, markdownOptions } from './markdown-options.ts';
+import { numberOption } from './numbers.ts';
 
 export const help = `Использование: konspekt [параметры] <файл.md|файл.txt>
 
@@ -11,8 +13,11 @@ export const help = `Использование: konspekt [параметры] <
       --size <мм>            Размер почерка
       --cells-per-line <ч>   Высота строки в клетках
       --page-numbers         Нумеровать страницы конспекта
+      --no-grid              Отключить клетку
+      --no-rule              Отключить красную линию
       --no-blots             Убрать кляксы
       --no-fixes             Убрать описки
+${markdownHelp}
       --seed <число>         Целое число для воспроизводимого почерка
       --booklet              Разложить страницы под сшивку
       --signature <листы>    Листов в тетрадке (по умолчанию 4, 0 — одна тетрадь)
@@ -20,16 +25,7 @@ export const help = `Использование: konspekt [параметры] <
       --flip-backs           Развернуть обороты на 180°
   -h, --help                 Показать справку
 
-Markdown передаётся как исходный текст.`;
-
-export function numberOption(value: string | undefined, name: string, valid: (n: number) => boolean) {
-  if (value === undefined) return undefined;
-  const number = Number(value);
-  if (!value.trim() || !Number.isFinite(number) || !valid(number)) {
-    throw new Error(`Некорректное значение --${name}: ${value}`);
-  }
-  return number;
-}
+Без --images и --latex Markdown передаётся как исходный текст.`;
 
 export function parseCommandLine(args: string[]) {
   const { values, positionals } = parseArgs({
@@ -43,6 +39,9 @@ export function parseCommandLine(args: string[]) {
       size: { type: 'string' },
       'cells-per-line': { type: 'string' },
       'page-numbers': { type: 'boolean' },
+      'no-grid': { type: 'boolean' },
+      'no-rule': { type: 'boolean' },
+      ...markdownFlags,
       'no-blots': { type: 'boolean' },
       'no-fixes': { type: 'boolean' },
       seed: { type: 'string' },
@@ -79,6 +78,7 @@ export function parseCommandLine(args: string[]) {
   }
 
   const options: Omit<GeneratePdfInput, 'text'> = {
+    ...markdownOptions(values, input, extension.toLowerCase() === '.md'),
     title: basename(input, extension),
     sheet,
     seed,
@@ -90,6 +90,8 @@ export function parseCommandLine(args: string[]) {
     notebook: {
       ...(cellsPerLine !== undefined && { cellsPerLine }),
       ...(values['page-numbers'] && { pageNumbers: true }),
+      ...(values['no-grid'] && { drawGrid: false }),
+      ...(values['no-rule'] && { drawRule: false }),
     },
     booklet: values.booklet ? {
       sheetsPerSignature: signature ?? 4,

@@ -71,6 +71,8 @@ export type Line = PlacedWord[] | null;
 
 export interface Page {
   lines: Line[];
+  /** Верх строки в мм от верхнего поля для страниц с переменными интервалами. */
+  lineOffsets?: number[];
   /** true — красная линия справа, текст прижат к корешку слева. */
   ruleRight: boolean;
   /** Отступ текстового блока от левого края листа, мм. */
@@ -127,10 +129,20 @@ export interface WordDraw {
   overwrite: { dx: number; dy: number; opacity: number } | null;
 }
 
+/** Графика с альфа-каналом в чернилах конспекта, размещённая в мм от краёв листа. */
+export interface GraphicDraw {
+  png: Uint8Array;
+  x: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 export interface PageDraw {
   ruleRight: boolean;
   words: WordDraw[];
   blots: Blot[];
+  graphics?: GraphicDraw[];
   number: number;
 }
 
