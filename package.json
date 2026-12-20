@@ -8,7 +8,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/themes.ts && tsc -b && vite build",
+    "build": "pnpm build:web && pnpm build:node",
+    "build:web": "node scripts/themes.ts && tsc -b && vite build",
+    "build:node": "tsc -p tsconfig.node.json && node scripts/package-node.mjs",
+    "cli": "node dist-node/cli/index.js",
     "serve": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -17,10 +20,10 @@
     "batch": "node scripts/batch.ts",
     "app": "electron .",
     "app:dev": "KONSPEKT_DEV_URL=http://localhost:5180 electron .",
-    "app:smoke": "pnpm build && electron . --smoke",
+    "app:smoke": "pnpm build:web && electron . --smoke",
     "icon": "node scripts/icon.ts",
-    "dist:mac": "pnpm build && electron-builder --mac",
-    "dist:win": "pnpm build && electron-builder --win nsis",
+    "dist:mac": "pnpm build:web && electron-builder --mac",
+    "dist:win": "pnpm build:web && electron-builder --win nsis",
     "themes": "node scripts/themes.ts"
   },
   "dependencies": {
@@ -31,6 +34,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.11",
+    "@types/node": "^26.4.0",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^5.0.0",

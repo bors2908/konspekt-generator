@@ -53,6 +53,50 @@ pnpm test
 pnpm dist:mac     # приложение: release/Konspekt-arm64.dmg и -x64.dmg
 ```
 
+
+## Библиотека и CLI
+
+`pnpm build:node` собирает пакет в `dist-node/`. В пакете есть ESM-модули,
+декларации TypeScript и команда `konspekt`. Для запуска нужны Node.js 22+ и
+файл шрифта TTF или OTF. `pnpm fonts` скачивает шрифты в `public/fonts`.
+Команда `pnpm build` собирает также веб-редактор.
+
+```bash
+pnpm build:node
+pnpm cli --help
+pnpm cli --font ./public/fonts/Pecita.ttf --output ./tema-1.pdf "./Тема 1.md"
+pnpm cli --font ./public/fonts/Pecita.ttf --booklet --signature 4 "./Тема 1.md"
+```
+
+CLI принимает один файл UTF-8 с расширением `.md` или `.txt`. Markdown и
+LaTeX передаются в движок как текст. Без `--output` результат появится
+рядом с исходным файлом. Пакетная команда `pnpm batch` обрабатывает
+все темы из `themes/`.
+
+Для подключения из другого проекта упакуйте результат командой
+`npm pack ./dist-node` и установите полученный архив через `npm install`.
+Пакет экспортирует фабрику `createPdfRenderer` и модули ядра. Фабрика
+загружает метрики шрифта один раз для всех последующих вызовов.
+
+```js
+import { readFile, writeFile } from 'node:fs/promises';
+import { createPdfRenderer } from 'konspekt-gen';
+
+const render = createPdfRenderer(await readFile('./Pecita.ttf'));
+const { bytes, pageCount } = await render({
+  text: await readFile('./Тема 1.md', 'utf8'),
+  title: 'Тема 1',
+  sheet: 'a5',
+  notebook: { cellsPerLine: 1.5, pageNumbers: true },
+  hand: { size: 3.7, fixes: 0, blots: 0 },
+});
+await writeFile('./tema-1.pdf', bytes);
+console.log(pageCount);
+```
+
+Для PDF под сшивку передайте, например, `booklet: { sheetsPerSignature: 4 }`.
+Установленный пакет также предоставляет команду `npx konspekt --help`.
+
 ## Стек
 
 | Слой | Выбор | Почему |
@@ -221,7 +265,7 @@ PDF и сверяет его с исходным, а затем проверяе
 
 ```bash
 pnpm app:dev      # окно поверх дев-сервера, HMR работает
-pnpm build        # сборка веб-части в dist
+pnpm build:web    # сборка веб-части в dist
 pnpm app          # окно поверх собранного dist
 pnpm app:smoke    # автопроверка: страницы, темы, оба PDF, скриншот окна
 pnpm dist:mac     # .dmg для arm64 и x64
