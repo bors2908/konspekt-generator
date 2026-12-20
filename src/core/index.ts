@@ -7,3 +7,4 @@ export * from './pdf.ts';
 export * from './rng.ts';
 export * from './presets.ts';
 export * from './generate.ts';
+export { createPlotterRenderer, type GeneratePlotterInput } from './plotter/generate.ts';

@@ -4,11 +4,13 @@ import type { GeneratePdfInput } from '../core/generate.ts';
 import { SHEETS, type SheetKey } from '../core/presets.ts';
 import { markdownFlags, markdownHelp, markdownOptions } from './markdown-options.ts';
 import { numberOption } from './numbers.ts';
+import { plotterFlags, plotterHelp, plotterOptions } from './plotter-output.ts';
 
 export const help = `Использование: konspekt [параметры] <файл.md|файл.txt>
 
   -f, --font <путь>          Шрифт .ttf или .otf (обязательно)
-  -o, --output <путь.pdf>    По умолчанию PDF рядом с исходником
+  -o, --output <путь>        Файл PDF или папка для страниц плоттера
+${plotterHelp}
       --sheet <формат>       a5 (по умолчанию), a4 или school
       --size <мм>            Размер почерка
       --cells-per-line <ч>   Высота строки в клетках
@@ -25,7 +27,7 @@ ${markdownHelp}
       --flip-backs           Развернуть обороты на 180°
   -h, --help                 Показать справку
 
-Без --images и --latex Markdown передаётся как исходный текст.`;
+В режиме --plotter рисунки и формулы Markdown стилизуются по умолчанию.`;
 
 export function parseCommandLine(args: string[]) {
   const { values, positionals } = parseArgs({
@@ -35,6 +37,7 @@ export function parseCommandLine(args: string[]) {
       help: { type: 'boolean', short: 'h' },
       font: { type: 'string', short: 'f' },
       output: { type: 'string', short: 'o' },
+      ...plotterFlags,
       sheet: { type: 'string', default: 'a5' },
       size: { type: 'string' },
       'cells-per-line': { type: 'string' },
@@ -62,8 +65,11 @@ export function parseCommandLine(args: string[]) {
   if (!['.md', '.txt'].includes(extension.toLowerCase())) {
     throw new Error(`Ожидается файл .md или .txt: ${input}`);
   }
-  const output = values.output ?? `${input.slice(0, -extension.length)}${values.booklet ? '-tetrad' : ''}.pdf`;
-  if (extname(output).toLowerCase() !== '.pdf') throw new Error('Путь --output должен оканчиваться на .pdf.');
+  const plotter = plotterOptions(values);
+  const output = values.output ?? input.slice(0, -extension.length) + outputSuffix(plotter !== undefined, values.booklet);
+  if (!plotter && extname(output).toLowerCase() !== '.pdf') {
+    throw new Error('Путь --output должен оканчиваться на .pdf.');
+  }
 
   if (!Object.hasOwn(SHEETS, values.sheet)) throw new Error(`Неизвестный формат: ${values.sheet}`);
   const sheet = values.sheet as SheetKey;
@@ -99,5 +105,10 @@ export function parseCommandLine(args: string[]) {
       flipBacks: values['flip-backs'],
     } : undefined,
   };
-  return { input, output, font: values.font, options };
+  return { input, output, font: values.font, options, plotter };
+}
+
+function outputSuffix(plotter: boolean, booklet?: boolean) {
+  if (plotter) return '-plotter';
+  return booklet ? '-tetrad.pdf' : '.pdf';
 }
