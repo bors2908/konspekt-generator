@@ -15,6 +15,7 @@ export function makeStrokes(pages: Page[], nb: Notebook, hand: Hand, seed: numbe
 
     page.lines.forEach((line, li) => {
       if (!line) return;
+      const lineOffset = page.lineOffsets?.[li] ?? li * pitch;
 
       // Усталость: к низу листа строка сильнее заваливается и сжимается.
       const tired = hand.fatigue * (li / Math.max(1, page.lines.length - 1));
@@ -35,7 +36,7 @@ export function makeStrokes(pages: Page[], nb: Notebook, hand: Hand, seed: numbe
         const press = 1 - hand.pressure * (0.26 * wave + 0.20 * noise(seed, pi, li, wi, 5));
 
         const x = page.textLeft + word.x + lineDx;
-        const baseline = nb.top + li * pitch + pitch * 0.72 + dy;
+        const baseline = nb.top + lineOffset + pitch * 0.72 + dy;
         const opacity = Math.max(0.42, press);
 
         words.push({

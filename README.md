@@ -68,10 +68,40 @@ pnpm cli --font ./public/fonts/Pecita.ttf --output ./tema-1.pdf "./Тема 1.md
 pnpm cli --font ./public/fonts/Pecita.ttf --booklet --signature 4 "./Тема 1.md"
 ```
 
-CLI принимает один файл UTF-8 с расширением `.md` или `.txt`. Markdown и
-LaTeX передаются в движок как текст. Без `--output` результат появится
-рядом с исходным файлом. Пакетная команда `pnpm batch` обрабатывает
+CLI принимает один файл UTF-8 с расширением `.md` или `.txt`. Без `--output`
+PDF появится рядом с исходником. Пакетная команда `pnpm batch` обрабатывает
 все темы из `themes/`.
+
+Для `.md` можно независимо включить `--images` и `--latex`.
+
+```bash
+pnpm cli --font ./public/fonts/Pecita.ttf --images --latex --output ./tema-1.pdf "./Тема 1.md"
+```
+
+- `--images` обрабатывает `![Подпись](../images/figure.svg)` и ссылки на PNG.
+  Пути считаются от каталога Markdown. PNG служит альфа-маской для цвета
+  чернил. У SVG прозрачные и белые участки пропускают линовку.
+- `--latex` обрабатывает строчные `$x_1$` и отдельные формулы между `$$`
+  цветом чернил. Дроби, матрицы и многострочные формулы рисует MathJax.
+  SVG и формулы в PDF встраиваются как растровые изображения.
+- `--handwritten-images` включает `--images` и добавляет неровность линиям SVG.
+  Текстовые подписи используют шрифт конспекта при наличии нужных глифов.
+  PNG обрабатываются как при `--images`.
+- `--handwritten-latex` включает `--latex` и стилизует глифы и линии формул
+  после раскладки MathJax. Для `π`, `Π`, знаков суммы и произведения,
+  XOR и интегралов `∫`, `∬`, `∮`, `∯` используются глифы шрифта конспекта,
+  если они есть. У жирного начертания, например у `\mathbf{n}`, толщина
+  штриха увеличена. Остальные крупные операторы и специальные математические
+  алфавиты используют исходные контуры MathJax.
+- `--paragraph-gap <мм>` задаёт дополнительный интервал между абзацами Markdown.
+  По умолчанию это половина высоты строки (5 мм при двух клетках на строку).
+  Значение `0` убирает дополнительный отступ.
+- `--block-gap-before <мм>` и `--block-gap-after <мм>` независимо задают
+  дополнительные интервалы вокруг отдельных формул и рисунков. Каждый по
+  умолчанию равен половине строки. У соседних блоков берётся больший из двух
+  интервалов. Допускаются дробные значения и `0`.
+- Флаги выключены по умолчанию. Стилизация воспроизводится при одинаковом
+  `--seed`. Остальная разметка Markdown передаётся в исходном виде.
 
 Для подключения из другого проекта упакуйте результат командой
 `npm pack ./dist-node` и установите полученный архив через `npm install`.
@@ -83,8 +113,14 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { createPdfRenderer } from 'konspekt-gen';
 
 const render = createPdfRenderer(await readFile('./Pecita.ttf'));
+const sourcePath = './Тема 1.md';
 const { bytes, pageCount } = await render({
-  text: await readFile('./Тема 1.md', 'utf8'),
+  text: await readFile(sourcePath, 'utf8'),
+  sourcePath,
+  images: true,
+  latex: true,
+  // handwrittenImages: true, handwrittenLatex: true,
+  // paragraphGap: 5, blockGapBefore: 5, blockGapAfter: 5,
   title: 'Тема 1',
   sheet: 'a5',
   notebook: { cellsPerLine: 1.5, pageNumbers: true },

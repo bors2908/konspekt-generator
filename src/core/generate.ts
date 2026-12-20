@@ -1,7 +1,7 @@
-import { createDocumentLayout, drawTextPages, type DocumentInput } from './document.ts';
+import { createMarkdownDocumentLayout, type MarkdownDocumentInput } from './markdown/document.ts';
 import { renderBookletPdf, renderPdf, type BookletPdfInput, type PdfInput } from './pdf.ts';
 
-export interface GeneratePdfInput extends DocumentInput {
+export interface GeneratePdfInput extends MarkdownDocumentInput {
   title?: string;
   booklet?: Omit<BookletPdfInput, keyof PdfInput>;
 }
@@ -13,11 +13,10 @@ export interface GeneratedPdf {
 }
 
 export function createPdfRenderer(fontBytes: Uint8Array) {
-  const prepare = createDocumentLayout(fontBytes);
+  const prepare = createMarkdownDocumentLayout(fontBytes);
   return async function generatePdf(input: GeneratePdfInput): Promise<GeneratedPdf> {
-    const { layout, hand } = prepare(input);
-    const pages = drawTextPages(layout, hand);
-    const pdf = { pages, notebook: layout.notebook, hand, fontBytes, title: input.title };
+    const { pages, notebook, hand } = await prepare(input);
+    const pdf = { pages, notebook, hand, fontBytes, title: input.title };
     const bytes = input.booklet ? await renderBookletPdf({ ...pdf, ...input.booklet }) : await renderPdf(pdf);
     return { bytes, pageCount: pages.length };
   };
